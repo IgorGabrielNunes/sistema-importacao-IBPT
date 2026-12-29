@@ -131,7 +131,14 @@ export interface RulePreview {
   matched: number
   changed: number
   files: number
-  sample: { fileName: string; line: number; codigo: string; before: string; after: string }[]
+  sample: {
+    fileName: string
+    line: number
+    uf: string
+    codigo: string
+    before: string
+    after: string
+  }[]
 }
 
 export interface ExportResult {
@@ -296,11 +303,11 @@ export class Batch {
         if (before === after) return
         // Uma linha por arquivo na amostra, para mostrar o alcance da regra.
         if (changed === 0 && preview.sample.length < SAMPLE_SIZE) {
-          const codigo = file.columns.codigo![row]!
           preview.sample.push({
             fileName: file.name,
             line: file.lines[row]!,
-            codigo,
+            uf: file.columns.uf![row]!,
+            codigo: file.columns.codigo![row]!,
             before,
             after,
           })
