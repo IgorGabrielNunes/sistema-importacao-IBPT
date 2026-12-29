@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+  - packages/*
+# O binário do esbuild vem por dependência opcional; o postinstall não é necessário.
+ignoredBuiltDependencies:
+  - esbuild
