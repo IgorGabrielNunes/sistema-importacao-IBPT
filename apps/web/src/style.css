@@ -1,0 +1,48 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/hanken-grotesk';
+
+@theme {
+  --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --color-ink: #16181d;
+  --color-soft: #5c616b;
+  --color-line: #dcdee3;
+  --color-panel: #f3f4f6;
+  --color-brand: #1b3fd6;
+  --color-brand-dark: #142fa3;
+  --color-mark: #ffe14d;
+  --color-erro: #c01c28;
+  --color-aviso: #8a5a00;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-white text-ink font-sans text-[15px] leading-normal antialiased;
+}
+
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-brand;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-line bg-white px-4 font-medium transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line;
+  }
+  .btn-primary {
+    @apply border-brand bg-brand text-white hover:border-brand-dark hover:bg-brand-dark disabled:hover:border-brand disabled:hover:bg-brand;
+  }
+  .link {
+    @apply cursor-pointer font-medium text-brand underline-offset-2 hover:underline disabled:opacity-45;
+  }
+  .field {
+    @apply min-h-10 w-full min-w-0 rounded-md border border-line bg-white px-3 hover:border-soft;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium;
+  }
+  .num {
+    @apply tabular-nums;
+  }
+}
