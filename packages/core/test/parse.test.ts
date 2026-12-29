@@ -89,8 +89,12 @@ describe('Excel', () => {
     expect(table.lines).toEqual([5, 6, 7])
   })
 
-  it('normaliza códigos, EX, datas e decimais numéricos', () => {
-    const batch = lote({ 'TabelaIBPTaxRS1.xlsx': xlsx({ Dados: [header, row] }) })
+  it.each([
+    ['xlsx', 'xlsx'],
+    ['xls', 'biff8'],
+  ] as const)('normaliza códigos, EX, datas e decimais numéricos (.%s)', (extension, type) => {
+    const file = xlsx({ Dados: [header, row] }, 'A1', type)
+    const batch = lote({ [`TabelaIBPTaxRS1.${extension}`]: file })
     const [first] = batch.rows({}, 0, 1).rows
     expect(first!.values).toMatchObject({
       uf: 'RS',

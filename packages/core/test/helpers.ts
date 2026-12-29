@@ -42,7 +42,11 @@ export function csv(...linhas: Linha[]): Uint8Array {
   return bytes([HEADER, ...linhas.map(linha), ''].join('\r\n'))
 }
 
-export function xlsx(sheets: Record<string, unknown[][]>, origin = 'A1'): Uint8Array {
+export function xlsx(
+  sheets: Record<string, unknown[][]>,
+  origin = 'A1',
+  bookType: 'xlsx' | 'biff8' = 'xlsx',
+): Uint8Array {
   const workbook = XLSX.utils.book_new()
   for (const [name, rows] of Object.entries(sheets)) {
     const sheet = XLSX.utils.aoa_to_sheet(rows as unknown[][], { origin } as XLSX.AOA2SheetOpts)
@@ -51,7 +55,7 @@ export function xlsx(sheets: Record<string, unknown[][]>, origin = 'A1'): Uint8A
     sheet['!ref'] = XLSX.utils.encode_range(XLSX.utils.decode_cell(origin), e)
     XLSX.utils.book_append_sheet(workbook, sheet, name)
   }
-  return new Uint8Array(XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)
+  return new Uint8Array(XLSX.write(workbook, { type: 'array', bookType }) as ArrayBuffer)
 }
 
 export function lote(arquivos: Record<string, Uint8Array>, hoje = HOJE): Batch {
