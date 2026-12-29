@@ -62,7 +62,7 @@ export const useBatch = defineStore('batch', () => {
     removeRule: (id: string) => update(() => call('removeRule', id)),
     undo: () => update(() => call('undo')),
     clear: () => update(() => call('clear')),
-    exportFiles: (mode: ExportMode) => save(() => call('export', mode)),
+    exportFile: (mode: ExportMode, fileName: string) => save(() => call('export', mode, fileName)),
     exportReport: () => save(() => call('report', new Date().toLocaleString('pt-BR'))),
   }
 })

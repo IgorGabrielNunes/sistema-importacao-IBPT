@@ -22,3 +22,10 @@ export function lineRanges(ranges: [number, number][], max = 3): string {
   if (ranges.length > max) shown.push('...')
   return shown.join(', ')
 }
+
+/** Dia anterior a uma data civil `YYYY-MM-DD`. Em UTC, para o fuso não deslocar o dia. */
+export function dayBefore(iso: string): string {
+  const day = new Date(`${iso}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() - 1)
+  return day.toISOString().slice(0, 10)
+}

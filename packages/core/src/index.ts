@@ -5,6 +5,8 @@ export type {
   ExportResult,
   FileStatus,
   FileSummary,
+  ListInfo,
+  OutputSummary,
   IssueFilter,
   RowFilter,
   RowView,
@@ -12,7 +14,7 @@ export type {
   RuleSummary,
 } from './batch'
 export type { CurrentValueFilter, RuleEffect, RuleInput } from './edit'
-export { defaultProfile, type ExportProfile, type ProfileColumn } from './export/profile'
+export { defaultFileName, erpProfile } from './export/profile'
 export {
   FIELD_DEFS,
   FIELDS,

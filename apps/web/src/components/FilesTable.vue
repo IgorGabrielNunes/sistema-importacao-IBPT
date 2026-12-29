@@ -17,7 +17,7 @@ const listed = computed(() => [
 const ignored = computed(() => files.value.filter((f) => f.status === 'ignorado'))
 
 function validity(file: FileSummary): string {
-  const [first, ...others] = file.validity
+  const [first, ...others] = file.lists
   if (!first) return ''
   const text = `${date(first.start) || '?'} a ${date(first.end) || '?'}`
   return others.length ? `${text} (+${others.length})` : text

@@ -1,55 +1,39 @@
 import type { Field } from '../model'
 
-export interface ProfileColumn {
-  field: Field
-  /** Nome no cabeçalho do CSV. */
-  header: string
-  /** Sempre entre aspas. As demais só recebem aspas quando o conteúdo exige. */
-  quoted: boolean
-}
-
-export interface ExportProfile {
-  columns: ProfileColumn[]
-  includeHeader: boolean
-  delimiter: string
-  encoding: 'utf-8' | 'windows-1252'
-  bom: boolean
-  eol: '\n' | '\r\n'
-  date: 'YYYY-MM-DD' | 'DD/MM/YYYY'
-  decimal: '.' | ','
-  /** Texto gravado, sem aspas, no lugar de valores vazios. */
-  nullValue: string
-}
-
 /**
- * Perfil de saída: é aqui que se muda o formato do CSV.
+ * Perfil de saída: é aqui que se muda o formato do arquivo importado pelo ERP.
  *
- * SUPOSIÇÃO: nada abaixo foi confirmado, porque ainda não há um CSV real do pgAdmin em
- * `samples/expected/`. Colunas, ordem, nomes e aspas devem ser conferidos quando ele chegar.
+ * Reproduz o SELECT em `estClassificacaoFiscalIBPT` já com os replaces que eram feitos à mão:
+ * um INSERT por linha, valores entre aspas simples e sem cabeçalho.
  */
-export const defaultProfile: ExportProfile = {
+export const erpProfile = {
+  table: 'estClassificacaoFiscalIBPT',
+  /** Colunas do INSERT, na ordem do SELECT. A tabela não tem EX nem descrição. */
   columns: [
-    { field: 'uf', header: 'uf', quoted: true },
-    { field: 'codigo', header: 'codigo', quoted: true },
-    { field: 'ex', header: 'ex', quoted: true },
-    { field: 'tipo', header: 'tipo', quoted: true },
-    { field: 'descricao', header: 'descricao', quoted: true },
-    { field: 'nacionalFederal', header: 'nacionalfederal', quoted: false },
-    { field: 'importadosFederal', header: 'importadosfederal', quoted: false },
-    { field: 'estadual', header: 'estadual', quoted: false },
-    { field: 'municipal', header: 'municipal', quoted: false },
-    { field: 'vigenciaInicio', header: 'vigenciainicio', quoted: false },
-    { field: 'vigenciaFim', header: 'vigenciafim', quoted: false },
-    { field: 'chave', header: 'chave', quoted: true },
-    { field: 'versao', header: 'versao', quoted: true },
-    { field: 'fonte', header: 'fonte', quoted: true },
-  ],
-  includeHeader: true,
-  delimiter: ',',
-  encoding: 'utf-8',
-  bom: false,
-  eol: '\n',
-  date: 'YYYY-MM-DD',
-  decimal: '.',
-  nullValue: '',
+    ['e146ClassifFiscal', 'codigo'],
+    ['e146Tipo', 'tipo'],
+    ['e146UF', 'uf'],
+    ['e146AliquotaNacionalFederal', 'nacionalFederal'],
+    ['e146AliquotaImportadaFederal', 'importadosFederal'],
+    ['e146AliquotaEstadual', 'estadual'],
+    ['e146AliquotaMunicipal', 'municipal'],
+    ['e146DataVigenciaInicial', 'vigenciaInicio'],
+    ['e146DataVigenciaFinal', 'vigenciaFim'],
+    ['e146Chave', 'chave'],
+    ['e146Versao', 'versao'],
+    ['e146Fonte', 'fonte'],
+  ] satisfies [string, Field][],
+  /**
+   * Tipo do IBPT para o valor do domínio TipoClassifFiscal.
+   *
+   * PENDENTE: só o de NCM foi visto em um arquivo real. Falta o de NBS, que na carga atual vale
+   * também para os serviços (tipo 2). Tipos sem valor aqui ficam fora do arquivo, com aviso.
+   */
+  tipos: { '0': 'N' } as Record<string, string>,
+  eol: '\r\n',
+}
+
+/** Nome que o ERP procura na pasta raiz: `lista.insert.ibpt_26_2_D.erp`. */
+export function defaultFileName(version: string): string {
+  return `lista.insert.ibpt_${version.replaceAll('.', '_')}.erp`
 }

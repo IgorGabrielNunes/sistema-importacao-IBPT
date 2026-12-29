@@ -66,7 +66,7 @@ async function onDrop(event: DragEvent) {
             </p>
             <p class="mt-3 max-w-xl text-white/80">
               Arquivos .csv, .xlsx ou .xls, um por estado. Depois é só informar a nova vigência e
-              baixar os CSVs.
+              baixar o arquivo do ERP.
             </p>
             <div class="mt-7 flex flex-wrap gap-3">
               <button class="btn btn-primary" :disabled="batch.busy" @click="folderInput?.click()">

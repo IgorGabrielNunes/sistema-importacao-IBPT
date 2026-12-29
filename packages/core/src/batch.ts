@@ -8,8 +8,8 @@ import {
   type RuleEffect,
   type RuleInput,
 } from './edit'
-import { csvHeader, csvRows, encodeCsv } from './export/csv'
-import { defaultProfile, type ExportProfile } from './export/profile'
+import { insertStatements, type RowRef } from './export/insert'
+import { erpProfile } from './export/profile'
 import { buildReport } from './export/report'
 import { IssueCollector } from './issues'
 import {
@@ -64,6 +64,24 @@ interface BatchFile {
   pending: PendingMapping | null
 }
 
+/** Identificação de uma lista do IBPT: são os parâmetros da rotina de importação do ERP. */
+export interface ListInfo {
+  versao: string
+  chave: string
+  start: string
+  end: string
+  rows: number
+}
+
+/** O que sai no arquivo do ERP, considerando só os arquivos sem erro. */
+export interface OutputSummary {
+  records: number
+  /** Linhas com EX que regravaram o mesmo código, já que a tabela do ERP não tem EX. */
+  merged: number
+  /** Linhas fora do arquivo porque o valor de `e146Tipo` ainda não é conhecido. */
+  unmapped: number
+}
+
 export interface FileSummary {
   id: string
   name: string
@@ -75,7 +93,8 @@ export interface FileSummary {
   ufs: string[]
   rows: number
   versions: string[]
-  validity: { start: string; end: string; rows: number }[]
+  /** Combinações de versão, chave e vigência, da mais frequente para a menos. */
+  lists: ListInfo[]
   /** Quantidade de linhas com erro e com aviso, somadas por problema. */
   errors: number
   warnings: number
@@ -94,6 +113,7 @@ export interface RuleSummary extends Rule {
 export interface BatchSummary {
   files: FileSummary[]
   rules: RuleSummary[]
+  output: OutputSummary
   rows: number
   changedRows: number
   errors: number
@@ -148,12 +168,12 @@ export interface ExportResult {
   skipped: { name: string; reason: string }[]
 }
 
-export type ExportMode = 'zip' | 'unico'
+/** `zip` compacta o mesmo arquivo, que passa de 100 MB no lote completo. */
+export type ExportMode = 'arquivo' | 'zip'
 
 const SAMPLE_SIZE = 8
 const byName = (a: string, b: string) => a.localeCompare(b, 'pt-BR')
 const unique = (values: string[]) => [...new Set(values)].filter(Boolean).sort(byName)
-const slug = (text: string) => text.replace(/[^\w.-]+/g, '_')
 
 /** Lote em memória. Guarda os dados completos; quem usa recebe só resumos e páginas. */
 export class Batch {
@@ -164,13 +184,16 @@ export class Batch {
   /** Mapeamentos manuais, por assinatura de cabeçalho. */
   private readonly mappings = new Map<string, Mapping>()
   private changedIndex = new Map<string, number[]>()
+  private output: OutputSummary & { rows: RowRef[] } = {
+    records: 0,
+    merged: 0,
+    unmapped: 0,
+    rows: [],
+  }
   private nextId = 1
 
   /** `today` é a data civil do usuário, em `YYYY-MM-DD`. */
-  constructor(
-    private readonly today: string,
-    private readonly profile: ExportProfile = defaultProfile,
-  ) {}
+  constructor(private readonly today: string) {}
 
   /** Lê e normaliza um arquivo. Nunca lança: a falha fica registrada só nele. */
   addFile(name: string, bytes: Uint8Array): void {
@@ -350,11 +373,13 @@ export class Batch {
       file.errors = countLines(file.issues, 'erro')
       file.warnings = countLines(file.issues, 'aviso')
     }
+    this.output = this.buildOutput()
     return this.summary()
   }
 
   private summary(): BatchSummary {
     const ready = this.ready()
+    const { records, merged, unmapped } = this.output
     const present = new Set(ready.flatMap((file) => Object.keys(file.columns)))
     const extras = [...present].filter((column) => column.startsWith(EXTRA_PREFIX)).sort(byName)
     return {
@@ -364,6 +389,7 @@ export class Batch {
         description: describeRule(rule),
         effect: this.effects[i]!,
       })),
+      output: { records, merged, unmapped },
       rows: ready.reduce((sum, file) => sum + file.lines.length, 0),
       changedRows: ready.reduce((sum, file) => sum + this.changedRows(file).length, 0),
       errors: ready.reduce((sum, file) => sum + file.errors, 0),
@@ -411,38 +437,63 @@ export class Batch {
     return { total: sorted.length, issues: sorted.slice(offset, offset + limit) }
   }
 
-  /** Arquivos com erro ficam de fora e são informados em `skipped`. */
-  export(mode: ExportMode): ExportResult {
-    const exportable = this.exportable()
-    if (exportable.length === 0) throw new Error('Nenhum arquivo está pronto para exportar.')
-    const byUf = new Map<string, string[]>()
-    for (const file of exportable) {
-      const rowsByUf = new Map<string, number[]>()
-      file.columns.uf!.forEach((uf, row) => {
-        const rows = rowsByUf.get(uf)
-        if (rows) rows.push(row)
-        else rowsByUf.set(uf, [row])
-      })
-      for (const [uf, rows] of rowsByUf) {
-        byUf.set(uf, [...(byUf.get(uf) ?? []), csvRows(file.columns, rows, this.profile)])
+  /**
+   * Linhas do arquivo do ERP. A tabela não tem EX, então cada código guarda só a última linha,
+   * na posição da primeira. É o que a carga atual faz com `for each ... when none new`.
+   */
+  private buildOutput(): OutputSummary & { rows: RowRef[] } {
+    const files = this.exportable()
+    // Sem EX, a validação já garante código único. Só estes precisam da busca por chave.
+    const codesWithEx = new Set<string>()
+    for (const { columns } of files) {
+      columns.ex!.forEach((ex, row) => ex && codesWithEx.add(columns.codigo![row]!))
+    }
+    const rows: RowRef[] = []
+    const byKey = new Map<string, RowRef>()
+    let merged = 0
+    let unmapped = 0
+    for (const { columns } of files) {
+      const { uf, codigo, tipo, vigenciaInicio, vigenciaFim } = columns
+      for (let row = 0; row < codigo!.length; row++) {
+        if (!(tipo![row]! in erpProfile.tipos)) {
+          unmapped++
+          continue
+        }
+        const ref = { columns, row }
+        if (codesWithEx.has(codigo![row]!)) {
+          const key = `${uf![row]}|${codigo![row]}|${tipo![row]}|${vigenciaInicio![row]}|${vigenciaFim![row]}`
+          const existing = byKey.get(key)
+          if (existing) {
+            merged++
+            Object.assign(existing, ref)
+            continue
+          }
+          byKey.set(key, ref)
+        }
+        rows.push(ref)
       }
     }
-    const ufs = [...byUf.keys()].sort(byName)
-    const versions = unique(exportable.flatMap((file) => unique(file.columns.versao!)))
-    const version = versions.length === 1 ? `_${slug(versions[0]!)}` : ''
-    const header = csvHeader(this.profile)
-    const encode = (parts: string[]) => encodeCsv(header + parts.join(''), this.profile)
-    const base = { exported: exportable.length, skipped: this.skipped() }
+    return { records: rows.length, merged, unmapped, rows }
+  }
 
-    if (mode === 'unico') {
-      const bytes = encode(ufs.flatMap((uf) => byUf.get(uf)!))
-      return { ...base, fileName: `IBPT${version}.csv`, bytes }
+  /** Arquivos com erro ficam de fora e são informados em `skipped`. */
+  export(mode: ExportMode, fileName: string): ExportResult {
+    const exportable = this.exportable()
+    if (exportable.length === 0) throw new Error('Nenhum arquivo está pronto para exportar.')
+    const versions = new Set(exportable.flatMap((file) => [...new Set(file.columns.versao)]))
+    if (versions.size > 1 || versions.has('')) {
+      throw new Error('O arquivo do ERP leva uma única versão. Remova ou corrija as demais.')
     }
-    const entries = ufs.map((uf) => [`IBPT_${uf}${version}.csv`, encode(byUf.get(uf)!)] as const)
+    if (!/^[^\\/:*?"<>|]+$/.test(fileName)) {
+      throw new Error('Informe um nome de arquivo sem \\ / : * ? " < > |')
+    }
+    const bytes = strToU8(insertStatements(this.output.rows)) as Uint8Array<ArrayBuffer>
+    const base = { exported: exportable.length, skipped: this.skipped() }
+    if (mode === 'arquivo') return { ...base, fileName, bytes }
     return {
       ...base,
-      fileName: `IBPT${version}.zip`,
-      bytes: zipSync(Object.fromEntries(entries), { level: 6 }),
+      fileName: `${fileName.replace(/\.[^.]*$/, '')}.zip`,
+      bytes: zipSync({ [fileName]: bytes }, { level: 6 }),
     }
   }
 
@@ -457,6 +508,7 @@ export class Batch {
         rows: file.lines.length,
       })),
       skipped: this.skipped(),
+      output: this.output,
       rules: this.rules.map((rule, i) => ({
         description: describeRule(rule),
         effect: this.effects[i]!,
@@ -533,14 +585,21 @@ function rowView(file: BatchFile, row: number): RowView {
 }
 
 function summarizeFile(file: BatchFile): FileSummary {
-  const validity = new Map<string, { start: string; end: string; rows: number }>()
-  const starts = file.columns.vigenciaInicio ?? []
-  const ends = file.columns.vigenciaFim ?? []
-  for (let i = 0; i < starts.length; i++) {
-    const key = `${starts[i]}|${ends[i]}`
-    const entry = validity.get(key)
+  const lists = new Map<string, ListInfo>()
+  const { versao = [], chave = [], vigenciaInicio = [], vigenciaFim = [] } = file.columns
+  for (let i = 0; i < vigenciaInicio.length; i++) {
+    const key = `${vigenciaInicio[i]}|${vigenciaFim[i]}|${versao[i]}|${chave[i]}`
+    const entry = lists.get(key)
     if (entry) entry.rows++
-    else validity.set(key, { start: starts[i]!, end: ends[i]!, rows: 1 })
+    else {
+      lists.set(key, {
+        versao: versao[i]!,
+        chave: chave[i]!,
+        start: vigenciaInicio[i]!,
+        end: vigenciaFim[i]!,
+        rows: 1,
+      })
+    }
   }
   const { pending } = file
   return {
@@ -553,7 +612,7 @@ function summarizeFile(file: BatchFile): FileSummary {
     ufs: unique(file.columns.uf ?? []),
     rows: file.lines.length,
     versions: unique(file.columns.versao ?? []),
-    validity: [...validity.values()].sort((a, b) => b.rows - a.rows),
+    lists: [...lists.values()].sort((a, b) => b.rows - a.rows),
     errors: file.errors,
     warnings: file.warnings,
     sheet: file.sheet,

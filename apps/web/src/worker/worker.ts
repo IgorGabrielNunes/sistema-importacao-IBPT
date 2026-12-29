@@ -59,7 +59,7 @@ const handlers: Handlers = {
   },
   rows: (filter, offset, limit) => batch.rows(filter, offset, limit),
   issues: (filter, offset, limit) => batch.issues(filter, offset, limit),
-  export: (mode) => batch.export(mode),
+  export: (mode, fileName) => batch.export(mode, fileName),
   report: (createdAt) => batch.report(createdAt),
 }
 

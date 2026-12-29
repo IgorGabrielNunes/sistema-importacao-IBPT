@@ -1,6 +1,6 @@
-import { strFromU8, unzipSync } from 'fflate'
+import { unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import type { RuleInput } from '../src'
+import { defaultFileName, type RuleInput } from '../src'
 import { HEADER, bytes, csv, linha, lote, problemas, texto, xlsx } from './helpers'
 
 const doisEstados = () =>
@@ -12,6 +12,9 @@ const doisEstados = () =>
 const coluna = (batch: ReturnType<typeof lote>, nome: string) =>
   batch.rows({}, 0, 100).rows.map((row) => row.values[nome])
 
+const linhasSql = (batch: ReturnType<typeof lote>) =>
+  texto(batch.export('arquivo', 'x.erp').bytes).trim().split('\r\n')
+
 describe('arquivos', () => {
   it('uma falha não interrompe os demais', () => {
     const { files } = lote({
@@ -22,7 +25,9 @@ describe('arquivos', () => {
     }).refresh()
     expect(files.map((f) => f.status)).toEqual(['falha', 'falha', 'falha', 'pronto'])
     expect(files[3]).toMatchObject({ uf: 'RS', rows: 1, versions: ['26.1.A'] })
-    expect(files[3]!.validity).toEqual([{ start: '2026-06-01', end: '2026-06-30', rows: 1 }])
+    expect(files[3]!.lists).toEqual([
+      { versao: '26.1.A', chave: 'ABC123', start: '2026-06-01', end: '2026-06-30', rows: 1 },
+    ])
   })
 
   it('bloqueia sem UF e libera depois da correção', () => {
@@ -38,10 +43,7 @@ describe('arquivos', () => {
     const batch = lote({ 'consolidado.csv': bytes(conteudo) })
     expect(batch.refresh().ufs).toEqual(['RS', 'SP'])
     expect(() => batch.setUf('1', 'BA')).toThrow('coluna')
-    expect(Object.keys(unzipSync(batch.export('zip').bytes))).toEqual([
-      'IBPT_RS_26.1.A.csv',
-      'IBPT_SP_26.1.A.csv',
-    ])
+    expect(linhasSql(batch)).toHaveLength(2)
   })
 
   it('reaproveita o mapeamento manual nos arquivos com o mesmo cabeçalho', () => {
@@ -165,29 +167,67 @@ describe('consulta', () => {
 })
 
 describe('exportação', () => {
-  it('escapa separador, aspas e quebra de linha, e deixa vazio sem aspas', () => {
-    const batch = lote({ 'TabelaIBPTaxRS1.csv': csv({ descricao: 'a, "b"\nc' }) })
-    const [cabecalho, ...resto] = texto(batch.export('unico').bytes).split('\n')
-    expect(cabecalho).toBe(`uf,${HEADER.replaceAll(';', ',')}`)
-    expect(resto.join('\n')).toBe(
-      '"RS","01012100",,"0","a, ""b""\nc",13.45,15.45,17.00,0.00,2026-06-01,2026-06-30,' +
-        '"ABC123","26.1.A","IBPT"\n',
+  it('gera um INSERT por linha, na ordem do SELECT e com aspas simples', () => {
+    const batch = lote({ 'TabelaIBPTaxRS1.csv': csv({}, { codigo: '01012900' }) })
+    const texto1 = texto(batch.export('arquivo', 'x.erp').bytes)
+    expect(texto1.split('\r\n')[0]).toBe(
+      'insert into estClassificacaoFiscalIBPT (e146ClassifFiscal,e146Tipo,e146UF,' +
+        'e146AliquotaNacionalFederal,e146AliquotaImportadaFederal,e146AliquotaEstadual,' +
+        'e146AliquotaMunicipal,e146DataVigenciaInicial,e146DataVigenciaFinal,e146Chave,' +
+        "e146Versao,e146Fonte) values ('01012100','N','RS','13.45','15.45','17.00','0.00'," +
+        "'2026-06-01','2026-06-30','ABC123','26.1.A','IBPT');",
     )
+    expect(texto1.match(/\r\n/g)).toHaveLength(2)
+    expect(texto1.endsWith(');\r\n')).toBe(true)
   })
 
-  it('gera um CSV por UF no ZIP e deixa de fora, com aviso, os arquivos com erro', () => {
+  it('duplica o apóstrofo, para não quebrar o comando', () => {
+    const batch = lote({ 'TabelaIBPTaxRS1.csv': csv({}) })
+    batch.addRule({ column: 'fonte', value: "D'Oeste" })
+    batch.refresh()
+    expect(linhasSql(batch)[0]).toContain("'D''Oeste');")
+  })
+
+  it('sem EX na tabela, vale a última linha do código, na posição da primeira', () => {
+    const batch = lote({
+      'TabelaIBPTaxRS1.csv': csv({}, { codigo: '01012900' }, { ex: '01', nacional: '20.00' }),
+    })
+    expect(batch.refresh().output).toEqual({ records: 2, merged: 1, unmapped: 0 })
+    const [primeira, segunda] = linhasSql(batch)
+    expect(primeira).toContain("('01012100','N','RS','20.00'")
+    expect(segunda).toContain("('01012900','N','RS','13.45'")
+  })
+
+  it('conta e informa as linhas de tipo sem valor definido', () => {
+    const batch = doisEstados()
+    expect(batch.refresh().output).toEqual({ records: 3, merged: 0, unmapped: 1 })
+    expect(linhasSql(batch)).toHaveLength(3)
+    expect(texto(batch.report('').bytes)).toContain('- 1 linhas fora do arquivo por tipo')
+  })
+
+  it('usa o nome escolhido, compacta em ZIP e deixa de fora os arquivos com erro', () => {
     const batch = lote({
       'TabelaIBPTaxSP1.csv': csv({}),
-      'TabelaIBPTaxRS1.csv': csv({}),
       'TabelaIBPTaxRJ1.csv': csv({ codigo: '1' }),
     })
-    const resultado = batch.export('zip')
-    const arquivos = unzipSync(resultado.bytes)
-    expect(Object.keys(arquivos)).toEqual(['IBPT_RS_26.1.A.csv', 'IBPT_SP_26.1.A.csv'])
-    expect(strFromU8(arquivos['IBPT_RS_26.1.A.csv']!).split('\n')).toHaveLength(3)
-    expect(resultado.skipped).toEqual([
+    const nome = defaultFileName('26.1.A')
+    expect(nome).toBe('lista.insert.ibpt_26_1_A.erp')
+    const direto = batch.export('arquivo', nome)
+    const zip = batch.export('zip', nome)
+    expect([direto.fileName, zip.fileName]).toEqual([nome, 'lista.insert.ibpt_26_1_A.zip'])
+    expect(unzipSync(zip.bytes)[nome]).toEqual(direto.bytes)
+    expect(direto.skipped).toEqual([
       { name: 'TabelaIBPTaxRJ1.csv', reason: 'Tem erros de validação.' },
     ])
+    expect(() => batch.export('arquivo', 'a/b.erp')).toThrow('nome de arquivo')
+  })
+
+  it('recusa mais de uma versão no mesmo arquivo', () => {
+    const batch = lote({
+      'TabelaIBPTaxSP1.csv': csv({}),
+      'TabelaIBPTaxRS1.csv': csv({ versao: '26.1.B' }),
+    })
+    expect(() => batch.export('arquivo', 'x.erp')).toThrow('única versão')
   })
 
   it('o relatório lista origem, regras e linhas afetadas', () => {
@@ -206,7 +246,7 @@ describe('exportação', () => {
     const celulas = [1012100, '', 0, 'Cavalos', 13.45, 15.45, 17, 0, 46174, 46203]
     const excel = xlsx({ D: [HEADER.split(';'), [...celulas, 'ABC123', '26.1.A', 'IBPT']] })
     const saida = (nome: string, dados: Uint8Array) =>
-      texto(lote({ [nome]: dados }).export('unico').bytes)
+      texto(lote({ [nome]: dados }).export('arquivo', 'x.erp').bytes)
     expect(saida('TabelaIBPTaxRS1.xlsx', excel)).toBe(saida('TabelaIBPTaxRS1.csv', csv({})))
   })
 })

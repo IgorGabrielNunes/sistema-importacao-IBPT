@@ -29,7 +29,7 @@ describe('validação', () => {
     const batch = lote({ [RS]: csv(campos) })
     expect(problemas(batch)).toEqual({ [code]: 1 })
     expect(batch.refresh().errors).toBe(1)
-    expect(() => batch.export('unico')).toThrow('Nenhum arquivo')
+    expect(() => batch.export('arquivo', 'x.erp')).toThrow('Nenhum arquivo')
   })
 
   it.each([
@@ -43,7 +43,7 @@ describe('validação', () => {
   ])('%j só avisa com %s', (campos, code) => {
     const batch = lote({ [RS]: csv(campos) })
     expect(problemas(batch)).toEqual({ [code]: 1 })
-    expect(batch.export('unico').exported).toBe(1)
+    expect(batch.export('arquivo', 'x.erp').exported).toBe(1)
   })
 
   it('a vigência que termina hoje ainda não venceu', () => {

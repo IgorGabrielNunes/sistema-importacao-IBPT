@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { unzipSync } from 'fflate'
+import Papa from 'papaparse'
 import { describe, expect, it } from 'vitest'
-import { Batch, type ExportProfile } from '../src'
+import { Batch, erpProfile, FIELDS } from '../src'
 import { decodeText } from '../src/parse/csv'
 import { compareCsv } from './compare'
 
@@ -15,36 +15,40 @@ const read = (dir: string, name: string) => new Uint8Array(readFileSync(join(SAM
 
 const inputs = list('input', /^(?!Cartaz).*\.(csv|xlsx?)$/i)
 const official = list('input', /^TabelaIBPTax.*\.csv$/i)
-const expected = list('expected', /\.csv$/i)
+const expected = list('expected', /\.(erp|sql)$/i)
 
-function load(names: string[], profile?: ExportProfile): Batch {
-  const batch = new Batch('2026-01-01', profile)
+function load(names: string[]): Batch {
+  const batch = new Batch('2026-01-01')
   for (const name of names) batch.addFile(name, read('input', name))
   batch.refresh()
   return batch
 }
 
-/** Layout dos CSVs publicados pelo IBPT, medido na versão 26.2.D. */
-function officialProfile(eol: '\n' | '\r\n'): ExportProfile {
-  const names = [
-    'codigo', 'ex', 'tipo', 'descricao', 'nacionalFederal', 'importadosFederal', 'estadual',
-    'municipal', 'vigenciaInicio', 'vigenciaFim', 'chave', 'versao', 'fonte',
-  ] as const // prettier-ignore
-  return {
-    columns: names.map((field) => ({
-      field,
-      header: field.toLowerCase(),
-      quoted: field === 'descricao',
-    })),
-    includeHeader: true,
-    delimiter: ';',
-    encoding: 'windows-1252',
-    bom: false,
-    eol,
-    date: 'DD/MM/YYYY',
-    decimal: '.',
-    nullValue: '',
-  }
+/** Remonta o CSV publicado pelo IBPT (layout da 26.2.D) a partir do que foi lido. */
+function officialCsv(batch: Batch, eol: string): string {
+  const fields = FIELDS.filter((field) => field !== 'uf')
+  const lines = batch.rows({}, 0, Infinity).rows.map(({ values }) =>
+    fields
+      .map((field) => {
+        const value = values[field]!
+        if (field === 'descricao') return `"${value.replaceAll('"', '""')}"`
+        return field.startsWith('vigencia') ? value.split('-').reverse().join('/') : value
+      })
+      .join(';'),
+  )
+  const header = fields.map((field) => field.toLowerCase()).join(';')
+  return [header, ...lines, ''].join(eol)
+}
+
+/** Valores dos INSERTs em CSV. Ignora o que não muda o dado gravado: espaços e casas a mais. */
+function insertsToCsv(text: string): string {
+  const rows = text.split(/\r?\n/).flatMap((line) => {
+    const match = /^\s*insert\s+into\s+\S+\s*\((.*?)\)\s*values\s*\((.*)\);\s*$/i.exec(line)
+    if (!match) return []
+    const values = [...match[2]!.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1]!.trim())
+    return [values.map((v) => (/^\d+\.\d+$/.test(v) ? Number(v).toFixed(4) : v))]
+  })
+  return Papa.unparse([erpProfile.columns.map(([name]) => name), ...rows])
 }
 
 describe('comparador', () => {
@@ -67,25 +71,20 @@ describe('amostras reais', () => {
       for (const name of official) {
         const source = read('input', name)
         const eol = source.includes(13) ? '\r\n' : '\n'
-        const files = unzipSync(load([name], officialProfile(eol)).export('zip').bytes)
-        const [output] = Object.values(files)
-        expect(Buffer.compare(output!, source), `${name} mudou na ida e volta`).toBe(0)
+        const same = officialCsv(load([name]), eol) === decodeText(source)
+        expect(same, `${name} mudou na ida e volta`).toBe(true)
       }
     },
   )
 
   it.skipIf(inputs.length === 0 || expected.length === 0)(
-    'equivalência com o CSV do pgAdmin' +
+    'equivalência com o .erp gerado hoje' +
       (expected.length === 0 ? ' (PULADO: sem samples/expected)' : ''),
     () => {
-      const actual = decodeText(load(inputs).export('unico').bytes)
-      const reference = expected
-        .map((name, i) => {
-          const text = decodeText(read('expected', name))
-          return i === 0 ? text : text.slice(text.indexOf('\n') + 1)
-        })
-        .join('')
-      expect(compareCsv(actual, reference, ['uf', 'codigo', 'ex', 'tipo'])).toEqual([])
+      const actual = decodeText(load(inputs).export('arquivo', 'x.erp').bytes)
+      const reference = expected.map((name) => decodeText(read('expected', name))).join('\n')
+      const key = ['e146ClassifFiscal', 'e146Tipo', 'e146UF']
+      expect(compareCsv(insertsToCsv(actual), insertsToCsv(reference), key)).toEqual([])
     },
   )
 })

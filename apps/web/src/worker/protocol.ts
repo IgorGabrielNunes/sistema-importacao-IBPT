@@ -24,7 +24,7 @@ export interface WorkerApi {
   clear(): BatchSummary
   rows(filter: RowFilter, offset: number, limit: number): { total: number; rows: RowView[] }
   issues(filter: IssueFilter, offset: number, limit: number): { total: number; issues: Issue[] }
-  export(mode: ExportMode): ExportResult
+  export(mode: ExportMode, fileName: string): ExportResult
   report(createdAt: string): ExportResult
 }
 

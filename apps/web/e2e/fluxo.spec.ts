@@ -15,7 +15,9 @@ function tabela(uf: string) {
   }
 }
 
-test('importa os estados, troca a vigência final de todos e baixa o CSV', async ({ page }) => {
+test('importa os estados, troca a vigência final de todos e baixa o arquivo do ERP', async ({
+  page,
+}) => {
   const erros: string[] = []
   page.on('pageerror', (error) => erros.push(error.message))
   await page.goto('/')
@@ -44,17 +46,35 @@ test('importa os estados, troca a vigência final de todos e baixa o CSV', async
   const dados = page.getByRole('table', { name: 'Dados' })
   await expect(dados.getByTitle('Antes: 30/06/2026')).toHaveCount(4)
 
-  await page.getByLabel('Um CSV único').check()
-  const [arquivo] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Baixar CSV' }).click(),
-  ])
-  expect(arquivo.suggestedFilename()).toBe('IBPT_26.1.A.csv')
+  await expect(page.getByTestId('sem-tipo')).toContainText('2 linhas')
+  await expect(page.getByTestId('chamada')).toHaveText(
+    "erpArquivoSqlIBPTImportar_novo.Call(!'26.1.A', !'ABC123', ymdtod(2026, 1, 1), ymdtod(2027, 12, 31))",
+  )
+  const baixar = async (botao: string) => {
+    const [arquivo] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: botao }).click(),
+    ])
+    return arquivo
+  }
+  await expect(page.getByLabel('Nome do arquivo')).toHaveValue('lista.insert.ibpt_26_1_A')
+  const arquivo = await baixar('Baixar arquivo do ERP')
+  expect(arquivo.suggestedFilename()).toBe('lista.insert.ibpt_26_1_A.erp')
   const linhas = readFileSync(await arquivo.path(), 'utf8')
     .trim()
-    .split('\n')
-  expect(linhas).toHaveLength(5)
-  expect(linhas.slice(1).every((linha) => linha.includes(',2026-01-01,2027-12-31,'))).toBe(true)
+    .split('\r\n')
+  expect(linhas).toHaveLength(2)
+  expect(linhas.every((l) => /^insert into .* values \('01012100','N',.*\);$/.test(l))).toBe(true)
+  expect(linhas.every((l) => l.includes("'2026-01-01','2027-12-31'"))).toBe(true)
+
+  await page.getByLabel('Extensão').fill('sql')
+  await expect(page.getByText('O ERP só importa sozinho')).toBeVisible()
+  expect((await baixar('Baixar arquivo do ERP')).suggestedFilename()).toBe(
+    'lista.insert.ibpt_26_1_A.sql',
+  )
+  await page.getByRole('button', { name: 'Usar nome padrão' }).click()
+  await page.getByLabel('Compactar em ZIP').check()
+  expect((await baixar('Baixar ZIP')).suggestedFilename()).toBe('lista.insert.ibpt_26_1_A.zip')
 
   await page.getByRole('button', { name: 'Desfazer última' }).click()
   await expect(page.getByTestId('regra')).toHaveCount(0)
