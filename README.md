@@ -1,7 +1,7 @@
 # Conversor IBPT
 
-Lê as tabelas do IBPT (uma por estado), permite alterar valores em massa e exporta CSV. Substitui a carga em banco de
-teste e a exportação pelo pgAdmin.
+Lê as tabelas do IBPT (uma por estado), permite alterar valores em massa e gera o arquivo `lista.insert.ibpt_*.erp`,
+importado pelo ERP. Substitui a carga em banco de teste, o SELECT no pgAdmin e os replaces no Notepad++.
 
 Tudo roda no navegador, em um Web Worker. Não há backend, e nenhum arquivo sai da máquina do usuário.
 
@@ -35,7 +35,9 @@ um já instalado, defina `CHROMIUM_PATH`.
 2. **Revisar:** veja erros e avisos. Arquivos com erro não são exportados.
 3. **Alterar:** informe a nova vigência final, confira a prévia e aplique. Em "Alterar outra coluna ou usar filtros" dá
    para mudar qualquer coluna por UF, tipo ou valor atual. As alterações ficam em uma lista, e cada uma pode ser removida.
-4. **Exportar:** um CSV por UF, em ZIP, ou um CSV único. O relatório registra origem, regras e linhas afetadas.
+4. **Exportar:** baixe o arquivo do ERP, direto ou em ZIP. O nome padrão é o que o ERP reconhece, mas nome e extensão
+   podem ser trocados. A tela mostra os parâmetros da rotina de inicialização, já com a vigência alterada, e o relatório
+   registra origem, regras e linhas afetadas.
 
 Fechar ou recarregar a página descarta o lote.
 
@@ -46,15 +48,17 @@ funciona em subpasta. Abrir o `index.html` direto do disco não funciona, porque
 
 ## Formato de saída
 
-Fica em um único arquivo: [`packages/core/src/export/profile.ts`](packages/core/src/export/profile.ts). Ele define
-colunas, ordem, nomes, separador, aspas, encoding, BOM, quebra de linha, datas, decimais e o texto para valores vazios.
+Um `INSERT` em `estClassificacaoFiscalIBPT` por linha, com valores entre aspas simples, sem cabeçalho, em um único arquivo
+com todas as UFs. Tabela, colunas, códigos de `e146Tipo` e nome do arquivo ficam em
+[`packages/core/src/export/profile.ts`](packages/core/src/export/profile.ts).
 
-Para conferir com um CSV real do pgAdmin, coloque as tabelas em `samples/input/` e o CSV em `samples/expected/`, e rode
-`pnpm test`. O teste compara pela chave UF + código + EX + tipo e aponta a linha e a coluna das primeiras diferenças.
-A pasta `samples/` não é versionada.
+- **EX:** a tabela do ERP não tem essa coluna. Cada código guarda só a última linha, como na carga atual.
+- **Serviços (LC 116):** na carga atual entram com o tipo de NBS.
+- **Espaços e casas decimais:** o arquivo antigo trazia `'30042063  '` e `'13.4500'`, por vir de colunas `char(10)` e com
+  4 casas. Aqui saem `'30042063'` e `'13.45'`, que gravam o mesmo valor.
 
-O formato `.erp` ainda não existe. A serialização (`export/`) não conhece a leitura nem as regras, então ele entra como
-mais um serializador.
+Para conferir com um arquivo real, coloque as tabelas em `samples/input/` e o `.erp` da mesma versão em
+`samples/expected/`, e rode `pnpm test`. A pasta `samples/` não é versionada.
 
 ## Estrutura
 
@@ -62,14 +66,14 @@ mais um serializador.
   classe `Batch` reúne as etapas e guarda os dados.
 - `apps/web`: interface Vue. O worker mantém o `Batch`, e a tela recebe só resumos e páginas de linhas.
 
-## Suposições a confirmar
+## Pendências
 
-| Suposição                                                                                        | O que confirma           |
-| ------------------------------------------------------------------------------------------------ | ------------------------ |
-| Todo o perfil de saída: colunas, ordem, nomes, vírgula, aspas em textos, UTF-8, `AAAA-MM-DD`     | CSV real do pgAdmin      |
-| O CSV não tem colunas próprias do banco, como `id` ou data de inclusão                           | DDL da tabela e o SELECT |
-| Vigência vencida só gera aviso; o importador do ERP recebido como referência ignora essas linhas | Regra de negócio         |
-| `ex` faz parte da chave; o importador do ERP não o considera                                     | Regra de negócio         |
+- **Valor de `e146Tipo` para NBS:** só o de NCM (`N`) foi visto em um arquivo real. Até definir em `profile.ts`, NBS e
+  serviços ficam fora do arquivo, com aviso na tela.
+- **Alíquota dos NCMs com EX:** repetir a carga atual faz 346 NCMs por UF (versão 26.2.D) saírem com a alíquota do último
+  EX, e não com a do código base.
+- **NCM `00000000`:** já vem nos 27 arquivos da 26.2.D. A rotina que o cria após a importação pode encontrá-lo gravado.
+- **Importação no ERP:** o arquivo foi executado em PostgreSQL, mas não pela `erpArquivoSqlIBPTImportar_novo`.
 
 Decisões que diferem da [especificação](docs/especificacao.md), tomadas a partir das
 [amostras](docs/analise-amostras.md):
@@ -84,6 +88,6 @@ Medido em um contêiner Linux com 4 núcleos. Em um notebook, confirme com `pnpm
 | Etapa                                                                     | Tempo  |
 | ------------------------------------------------------------------------- | ------ |
 | Importar a pasta oficial 26.2.D no Chromium (60 arquivos, 328 mil linhas) | 4,0 s  |
-| Alterar a vigência de todas as linhas e revalidar, no Chromium            | 0,25 s |
-| Exportar o ZIP dos 27 estados, no Chromium                                | 1,8 s  |
-| Lote sintético de 405 mil linhas em Node, da leitura à exportação         | 3,4 s  |
+| Alterar a vigência de todas as linhas e revalidar, no Chromium            | 0,35 s |
+| Gerar e baixar o arquivo do ERP (109 MB), no Chromium                     | 1,1 s  |
+| Lote sintético de 405 mil linhas em Node, da leitura à exportação         | 5,9 s  |

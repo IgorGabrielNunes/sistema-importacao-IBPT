@@ -82,8 +82,15 @@ Não ocorre nos CSVs originais. Ocorre no Cartaz e em CSVs abertos e salvos no E
    Diverge da especificação, que trata NCM `0` como erro e não restaura LC 116 nem `ex`.
 3. **Vigência vencida:** continua como aviso, sem bloquear.
 
-## Pontos em aberto
+## Atualização: processo completo
 
-1. CSV exportado pelo pgAdmin e SELECT usado: sem eles, o perfil de saída é suposição.
-2. Papel da procedure recebida: leitor do passo 1 ou importador do `.erp` (passo 3).
-3. Se a tabela de teste é limpa antes de cada carga. Sem isso, o CSV esperado pode ter linhas que não estão nos arquivos.
+Recebidos depois da análise: o SELECT, os replaces manuais, o padrão de nome e prints de um `.erp` real (24.2.B).
+
+- A procedure recebida é a carga do passo 1: grava a mesma tabela `estClassificacaoFiscalIBPT` lida pelo SELECT.
+- **[medido nos prints]** `e146Tipo` = `N` para NCM; `char(10)` em código, chave e versão; alíquotas com 4 casas; datas
+  `AAAA-MM-DD`. O comando não pode quebrar entre `values` e `(`.
+- **[medido em simulação]** Carga atual com a 26.2.D: 328.320 linhas viram 312.498 registros. 15.822 linhas com EX regravam
+  o mesmo código, e 9.342 registros ficam com alíquota diferente da do código base. As 5.346 linhas de serviço entram como
+  NBS.
+- **[medido em simulação]** O arquivo da ferramenta e o do processo manual, executados em PostgreSQL 16, geram tabelas
+  idênticas. O valor de NBS foi um provisório igual nos dois lados.
