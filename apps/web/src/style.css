@@ -3,27 +3,35 @@
 
 @theme {
   --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
-  --color-ink: #16181d;
+  --color-ink: #0c0f0c;
   --color-soft: #5c616b;
   --color-line: #dcdee3;
   --color-panel: #f3f4f6;
-  --color-brand: #1b3fd6;
-  --color-brand-dark: #142fa3;
-  --color-mark: #ffe14d;
+  /* Verde da logo da Aliare. Sobre branco não tem contraste para texto: use brand-ink. */
+  --color-brand: #59d64c;
+  --color-brand-dark: #43bf36;
+  --color-brand-ink: #1b7012;
+  --color-mark: #c4f2be;
   --color-erro: #c01c28;
   --color-aviso: #8a5a00;
 }
 
 :root {
   color-scheme: light;
+  /* A barra do topo é fixa: as âncoras param abaixo dela. */
+  scroll-padding-top: 88px;
 }
 
 body {
   @apply bg-white text-ink font-sans text-[15px] leading-normal antialiased;
 }
 
+#app {
+  @apply flex min-h-dvh flex-col;
+}
+
 :focus-visible {
-  @apply outline-2 outline-offset-2 outline-brand;
+  @apply outline-2 outline-offset-2 outline-brand-ink;
 }
 
 @layer components {
@@ -31,10 +39,10 @@ body {
     @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-line bg-white px-4 font-medium transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line;
   }
   .btn-primary {
-    @apply border-brand bg-brand text-white hover:border-brand-dark hover:bg-brand-dark disabled:hover:border-brand disabled:hover:bg-brand;
+    @apply border-brand bg-brand font-semibold text-ink hover:border-brand-dark hover:bg-brand-dark disabled:hover:border-brand disabled:hover:bg-brand;
   }
   .link {
-    @apply cursor-pointer font-medium text-brand underline-offset-2 hover:underline disabled:opacity-45;
+    @apply cursor-pointer font-medium text-brand-ink underline-offset-2 hover:underline disabled:opacity-45;
   }
   .field {
     @apply min-h-10 w-full min-w-0 rounded-md border border-line bg-white px-3 hover:border-soft;

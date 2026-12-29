@@ -85,7 +85,10 @@ defineExpose({ total })
       >
         <slot name="head" />
       </div>
-      <p v-if="total === 0" class="px-3 py-10 text-center text-soft">{{ empty }}</p>
+      <div v-if="total === 0" class="sticky left-0 px-3 py-10 text-center text-soft">
+        <slot name="empty" />
+        <p>{{ empty }}</p>
+      </div>
       <div class="relative" :style="{ height: `${virtualizer.getTotalSize()}px` }">
         <div
           v-for="row in visible"

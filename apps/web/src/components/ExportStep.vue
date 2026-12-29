@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ExportMode } from '@ibpt/core'
 import { computed, ref, watch } from 'vue'
+import tiao from '../assets/tiao-joinha.png'
 import { plural } from '../lib/format'
 import { useBatch } from '../stores/batch'
 
@@ -45,11 +46,11 @@ async function exportFiles() {
     <fieldset class="mt-3">
       <legend class="sr-only">Formato</legend>
       <label class="flex min-h-9 cursor-pointer items-center gap-2">
-        <input v-model="mode" type="radio" value="zip" class="size-4 accent-brand" />
+        <input v-model="mode" type="radio" value="zip" class="size-4 accent-brand-ink" />
         Um CSV por UF, em ZIP
       </label>
       <label class="flex min-h-9 cursor-pointer items-center gap-2">
-        <input v-model="mode" type="radio" value="unico" class="size-4 accent-brand" />
+        <input v-model="mode" type="radio" value="unico" class="size-4 accent-brand-ink" />
         Um CSV único, com todas as UFs
       </label>
     </fieldset>
@@ -68,6 +69,9 @@ async function exportFiles() {
     >
       Baixar relatório das alterações
     </button>
-    <p v-if="done" role="status" class="mt-3 text-sm">{{ done }}</p>
+    <div v-if="done" role="status" class="mt-4 flex items-center gap-4 rounded-lg bg-panel p-4">
+      <img :src="tiao" alt="" width="63" height="71" />
+      <p class="min-w-0 break-words"><strong class="block">Tudo certo!</strong>{{ done }}</p>
+    </div>
   </section>
 </template>

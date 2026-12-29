@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
+import tiao from '../assets/tiao-apontando.png'
 import { droppedFiles } from '../lib/files'
-import { number, plural } from '../lib/format'
+import { plural } from '../lib/format'
 import { useBatch } from '../stores/batch'
 import FilesTable from './FilesTable.vue'
+import ImportProgress from './ImportProgress.vue'
 
 const batch = useBatch()
 const fileInput = useTemplateRef('fileInput')
@@ -11,9 +13,6 @@ const folderInput = useTemplateRef('folderInput')
 const dragging = ref(false)
 
 const empty = computed(() => !batch.summary?.files.length)
-const percent = computed(() =>
-  batch.progress ? Math.round((batch.progress.done / batch.progress.total) * 100) : 0,
-)
 
 function add(files: File[]) {
   if (files.length > 0 && !batch.busy) void batch.addFiles(files)
@@ -44,41 +43,53 @@ async function onDrop(event: DragEvent) {
     <div
       class="rounded-lg border-2 border-dashed transition-colors"
       :class="[
-        dragging ? 'border-brand bg-brand/5' : 'border-line bg-panel',
-        empty ? 'px-6 py-16 text-center' : 'px-5 py-4',
+        empty ? 'border-brand bg-black px-6 py-14 text-white sm:py-20' : 'px-5 py-4',
+        empty && dragging && 'border-solid',
+        !empty && (dragging ? 'border-brand bg-brand/10' : 'border-line bg-panel'),
       ]"
       @dragover.prevent="dragging = true"
       @dragleave.prevent="dragging = false"
       @drop.prevent="onDrop"
     >
-      <div v-if="batch.progress" role="status" class="mx-auto max-w-2xl text-left">
-        <div class="flex justify-between gap-4">
-          <span class="truncate">{{ batch.progress.name }}</span>
-          <span class="num shrink-0 text-soft">
-            {{ number(batch.progress.done) }} de {{ number(batch.progress.total) }}
-          </span>
+      <div
+        v-if="empty"
+        class="mx-auto flex max-w-4xl flex-col-reverse items-center gap-x-14 gap-y-8 sm:flex-row"
+      >
+        <div class="w-full min-w-0 flex-1 sm:min-h-44">
+          <template v-if="batch.progress">
+            <p class="mb-6 text-3xl leading-tight font-bold sm:text-4xl">Lendo os arquivos</p>
+            <ImportProgress :progress="batch.progress" />
+          </template>
+          <template v-else>
+            <p class="text-3xl leading-tight font-bold sm:text-4xl">
+              Solte aqui a pasta da tabela IBPT
+            </p>
+            <p class="mt-3 max-w-xl text-white/80">
+              Arquivos .csv, .xlsx ou .xls, um por estado. Depois é só informar a nova vigência e
+              baixar os CSVs.
+            </p>
+            <div class="mt-7 flex flex-wrap gap-3">
+              <button class="btn btn-primary" :disabled="batch.busy" @click="folderInput?.click()">
+                Escolher pasta
+              </button>
+              <button
+                class="btn border-white/50 bg-black hover:border-white"
+                :disabled="batch.busy"
+                @click="fileInput?.click()"
+              >
+                Escolher arquivos
+              </button>
+            </div>
+          </template>
         </div>
-        <div class="mt-2 h-2 overflow-hidden rounded-full bg-line">
-          <div class="h-full bg-brand transition-[width]" :style="{ width: `${percent}%` }" />
-        </div>
+        <!-- O Tião aponta para a esquerda, na direção do texto. -->
+        <img :src="tiao" alt="Tião, mascote do Solution ERP" width="151" height="156" />
       </div>
-
-      <div v-else :class="!empty && 'flex flex-wrap items-center justify-between gap-3'">
-        <template v-if="empty">
-          <p class="text-2xl font-bold">Solte aqui a pasta da tabela IBPT</p>
-          <p class="mx-auto mt-2 max-w-xl text-soft">
-            Arquivos .csv, .xlsx ou .xls, um por estado. Tudo é processado neste computador: nenhum
-            arquivo é enviado.
-          </p>
-        </template>
-        <p v-else class="text-soft">Solte mais arquivos aqui ou escolha:</p>
-        <div class="flex flex-wrap gap-3" :class="empty && 'mt-6 justify-center'">
-          <button
-            class="btn"
-            :class="empty && 'btn-primary'"
-            :disabled="batch.busy"
-            @click="folderInput?.click()"
-          >
+      <ImportProgress v-else-if="batch.progress" :progress="batch.progress" class="py-1" />
+      <div v-else class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-soft">Solte mais arquivos aqui ou escolha:</p>
+        <div class="flex flex-wrap gap-3">
+          <button class="btn" :disabled="batch.busy" @click="folderInput?.click()">
             Escolher pasta
           </button>
           <button class="btn" :disabled="batch.busy" @click="fileInput?.click()">

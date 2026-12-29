@@ -48,7 +48,7 @@ const load = computed(() => {
       <option v-for="file in batch.ready" :key="file.id" :value="file.id">{{ file.name }}</option>
     </select>
     <label class="flex min-h-10 cursor-pointer items-center gap-2">
-      <input v-model="filter.onlyChanged" type="checkbox" class="size-4 accent-brand" />
+      <input v-model="filter.onlyChanged" type="checkbox" class="size-4 accent-brand-ink" />
       Só linhas alteradas
     </label>
   </div>

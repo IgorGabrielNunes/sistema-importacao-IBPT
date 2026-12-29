@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { columnLabel, type Severity } from '@ibpt/core'
 import { computed, reactive } from 'vue'
+import tiao from '../assets/tiao-joinha.png'
 import { cell, lineRanges, number } from '../lib/format'
 import { useBatch } from '../stores/batch'
 import { call } from '../worker/client'
@@ -8,6 +9,9 @@ import VirtualTable from './VirtualTable.vue'
 
 const batch = useBatch()
 const filter = reactive({ severity: '' as Severity | '', fileId: '', text: '' })
+
+/** Só comemora quando o lote está limpo de fato, não quando o filtro esconde tudo. */
+const isUnfiltered = computed(() => !filter.severity && !filter.fileId && !filter.text)
 
 const load = computed(() => {
   void batch.version // Recarrega quando o lote muda.
@@ -50,6 +54,9 @@ const load = computed(() => {
     :load="load"
     empty="Nenhum problema encontrado."
   >
+    <template v-if="isUnfiltered" #empty>
+      <img :src="tiao" alt="" width="84" height="95" class="mx-auto mb-3" />
+    </template>
     <template #head>
       <span role="columnheader">Tipo</span>
       <span role="columnheader">Arquivo</span>

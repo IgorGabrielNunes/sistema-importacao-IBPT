@@ -12,6 +12,7 @@ export function buildReport({ createdAt, exported, skipped, rules }: ReportData)
   const n = (value: number) => value.toLocaleString('pt-BR')
   const total = exported.reduce((sum, file) => sum + file.rows, 0)
   return [
+    'ALIARE | SOLUTION ERP',
     'RELATÓRIO DE ALTERAÇÕES - TABELA IBPT',
     `Gerado em: ${createdAt}`,
     '',

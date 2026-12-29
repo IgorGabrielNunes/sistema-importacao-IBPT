@@ -108,11 +108,21 @@ async function apply() {
         <legend class="label">Aplicar em</legend>
         <div class="flex flex-wrap gap-x-5">
           <label class="flex min-h-9 cursor-pointer items-center gap-2">
-            <input v-model="form.scope" type="radio" value="todas" class="size-4 accent-brand" />
+            <input
+              v-model="form.scope"
+              type="radio"
+              value="todas"
+              class="size-4 accent-brand-ink"
+            />
             Todas as UFs
           </label>
           <label class="flex min-h-9 cursor-pointer items-center gap-2">
-            <input v-model="form.scope" type="radio" value="algumas" class="size-4 accent-brand" />
+            <input
+              v-model="form.scope"
+              type="radio"
+              value="algumas"
+              class="size-4 accent-brand-ink"
+            />
             UFs selecionadas
           </label>
         </div>
@@ -120,7 +130,7 @@ async function apply() {
           <label
             v-for="uf in batch.summary!.ufs"
             :key="uf"
-            class="cursor-pointer rounded border border-line bg-white py-1.5 text-center text-sm hover:border-ink has-checked:border-brand has-checked:bg-brand has-checked:font-semibold has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
+            class="cursor-pointer rounded border border-line bg-white py-1.5 text-center text-sm hover:border-ink has-checked:border-ink has-checked:bg-ink has-checked:font-semibold has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-ink"
           >
             <input v-model="form.ufs" type="checkbox" :value="uf" class="sr-only" />{{ uf }}
           </label>
@@ -142,7 +152,7 @@ async function apply() {
                 v-model="form.tipos"
                 type="checkbox"
                 :value="tipo.id"
-                class="size-4 accent-brand"
+                class="size-4 accent-brand-ink"
               />
               {{ tipo.label }}
             </label>
