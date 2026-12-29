@@ -74,7 +74,7 @@ Não ocorre nos CSVs originais. Ocorre no Cartaz e em CSVs abertos e salvos no E
 7. Atualiza por `codigo + tipo + UF + vigências`; se não existir, insere.
 8. Exclui registros vencidos da UF, filtrando pelo tipo da linha corrente, até a primeira exclusão.
 
-## Decisões propostas
+## Decisões
 
 1. **Fonte:** importar `TabelaIBPTax*.csv`. Reconhecer o Cartaz pela aba `dados` e listá-lo como "ignorado", com o motivo.
    PDFs também aparecem como ignorados. Outros Excel com as 13 colunas continuam aceitos.
