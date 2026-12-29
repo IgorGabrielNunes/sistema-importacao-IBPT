@@ -4,20 +4,20 @@ Legenda: **[medido]** em arquivos reais, **[código]** lido no legado, **[hipót
 
 ## Material disponível
 
-| Material | Situação |
-|---|---|
-| `samples/input/` | Recebido: pacote oficial 26.2.D com 27 CSVs `TabelaIBPTax`, 27 planilhas `CartazIBPTax` e 6 PDFs |
-| `samples/expected/` | Ausente. Colunas, ordem, separador, aspas, datas, decimais e NULL da saída **sem confirmação** |
-| `samples/legacy/` | Recebida uma procedure GeneXus que lê texto com `;`. Faltam o leitor de Excel e o DDL |
+| Material            | Situação                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------ |
+| `samples/input/`    | Recebido: pacote oficial 26.2.D com 27 CSVs `TabelaIBPTax`, 27 planilhas `CartazIBPTax` e 6 PDFs |
+| `samples/expected/` | Ausente. Colunas, ordem, separador, aspas, datas, decimais e NULL da saída **sem confirmação**   |
+| `samples/legacy/`   | Recebida uma procedure GeneXus que lê texto com `;`. Faltam o leitor de Excel e o DDL            |
 
 ## Os dois arquivos de cada UF [medido]
 
-| | `TabelaIBPTax{UF}{versão}.csv` | `CartazIBPTax{UF}{versão}.xlsx` |
-|---|---|---|
-| Finalidade | Integração com sistemas | Cartaz para impressão |
-| Vigências, chave, versão e fonte | Sim | **Não** |
-| Códigos e `ex` | Texto, com zeros | Número, sem zeros à esquerda |
-| Alíquotas | `13.45` | `nacionalfederal` = `1345` (x100) e `nacionalfederal_formatado` = `13.45` |
+|                                  | `TabelaIBPTax{UF}{versão}.csv` | `CartazIBPTax{UF}{versão}.xlsx`                                           |
+| -------------------------------- | ------------------------------ | ------------------------------------------------------------------------- |
+| Finalidade                       | Integração com sistemas        | Cartaz para impressão                                                     |
+| Vigências, chave, versão e fonte | Sim                            | **Não**                                                                   |
+| Códigos e `ex`                   | Texto, com zeros               | Número, sem zeros à esquerda                                              |
+| Alíquotas                        | `13.45`                        | `nacionalfederal` = `1345` (x100) e `nacionalfederal_formatado` = `13.45` |
 
 Estrutura das planilhas, idêntica nas 27 UFs: abas `padrao técnico` (oculta), `Cartaz IBPT`, `dados` (oculta),
 `Produtos` e `Serviços`. Os dados ficam em `dados`, com cabeçalho na linha 1. `Cartaz IBPT` tem apenas fórmulas sobre ela.
@@ -46,22 +46,22 @@ Consequências:
 - `chave` diferencia maiúsculas de minúsculas (manual do IBPT, item 3.4).
 - A chave `uf + codigo + ex + tipo` não se repete.
 
-| Tipo | Linhas por UF | Tamanho do código |
-|---|---|---|
-| 0 (NCM) | cerca de 11.100 | 8 |
-| 1 (NBS) | 860 | 9 |
-| 2 (LC 116) | 198 | 4 |
+| Tipo       | Linhas por UF   | Tamanho do código |
+| ---------- | --------------- | ----------------- |
+| 0 (NCM)    | cerca de 11.100 | 8                 |
+| 1 (NBS)    | 860             | 9                 |
+| 2 (LC 116) | 198             | 4                 |
 
 ## Zeros perdidos em arquivos salvos pelo Excel [medido, versão 26.2.D, por UF]
 
 Não ocorre nos CSVs originais. Ocorre no Cartaz e em CSVs abertos e salvos no Excel.
 
-| Campo | Ocorrências | Efeito |
-|---|---|---|
-| NCM | 843 | 8 para 7 dígitos |
-| NCM `00000000` | 1 | vira `0` |
-| LC 116 | 78 | 4 para 3 dígitos (`0101` vira `101`) |
-| `ex` | 585 | 2 para 1 dígito (`01` vira `1`) |
+| Campo          | Ocorrências | Efeito                               |
+| -------------- | ----------- | ------------------------------------ |
+| NCM            | 843         | 8 para 7 dígitos                     |
+| NCM `00000000` | 1           | vira `0`                             |
+| LC 116         | 78          | 4 para 3 dígitos (`0101` vira `101`) |
+| `ex`           | 585         | 2 para 1 dígito (`01` vira `1`)      |
 
 ## Regras do legado [código]
 

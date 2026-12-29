@@ -1,0 +1,7 @@
+node_modules
+dist
+samples
+pnpm-lock.yaml
+docs/especificacao.md
+test-results
+playwright-report
