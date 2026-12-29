@@ -53,7 +53,8 @@ com todas as UFs. Tabela, colunas, códigos de `e146Tipo` e nome do arquivo fica
 [`packages/core/src/export/profile.ts`](packages/core/src/export/profile.ts).
 
 - **EX:** a tabela do ERP não tem essa coluna. Cada código guarda só a última linha, como na carga atual.
-- **Serviços (LC 116):** na carga atual entram com o tipo de NBS.
+- **Tipo:** NCM sai como `N` e NBS como `S`, valores do domínio `TipoClassifFiscal`. Serviços (LC 116) também saem como
+  `S`, como na carga atual.
 - **Espaços e casas decimais:** o arquivo antigo trazia `'30042063  '` e `'13.4500'`, por vir de colunas `char(10)` e com
   4 casas. Aqui saem `'30042063'` e `'13.45'`, que gravam o mesmo valor.
 
@@ -68,8 +69,6 @@ Para conferir com um arquivo real, coloque as tabelas em `samples/input/` e o `.
 
 ## Pendências
 
-- **Valor de `e146Tipo` para NBS:** só o de NCM (`N`) foi visto em um arquivo real. Até definir em `profile.ts`, NBS e
-  serviços ficam fora do arquivo, com aviso na tela.
 - **Alíquota dos NCMs com EX:** repetir a carga atual faz 346 NCMs por UF (versão 26.2.D) saírem com a alíquota do último
   EX, e não com a do código base.
 - **NCM `00000000`:** já vem nos 27 arquivos da 26.2.D. A rotina que o cria após a importação pode encontrá-lo gravado.

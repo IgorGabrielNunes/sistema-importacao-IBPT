@@ -9,7 +9,6 @@ import {
   type RuleInput,
 } from './edit'
 import { insertStatements, type RowRef } from './export/insert'
-import { erpProfile } from './export/profile'
 import { buildReport } from './export/report'
 import { IssueCollector } from './issues'
 import {
@@ -78,8 +77,6 @@ export interface OutputSummary {
   records: number
   /** Linhas com EX que regravaram o mesmo código, já que a tabela do ERP não tem EX. */
   merged: number
-  /** Linhas fora do arquivo porque o valor de `e146Tipo` ainda não é conhecido. */
-  unmapped: number
 }
 
 export interface FileSummary {
@@ -187,7 +184,6 @@ export class Batch {
   private output: OutputSummary & { rows: RowRef[] } = {
     records: 0,
     merged: 0,
-    unmapped: 0,
     rows: [],
   }
   private nextId = 1
@@ -379,7 +375,7 @@ export class Batch {
 
   private summary(): BatchSummary {
     const ready = this.ready()
-    const { records, merged, unmapped } = this.output
+    const { records, merged } = this.output
     const present = new Set(ready.flatMap((file) => Object.keys(file.columns)))
     const extras = [...present].filter((column) => column.startsWith(EXTRA_PREFIX)).sort(byName)
     return {
@@ -389,7 +385,7 @@ export class Batch {
         description: describeRule(rule),
         effect: this.effects[i]!,
       })),
-      output: { records, merged, unmapped },
+      output: { records, merged },
       rows: ready.reduce((sum, file) => sum + file.lines.length, 0),
       changedRows: ready.reduce((sum, file) => sum + this.changedRows(file).length, 0),
       errors: ready.reduce((sum, file) => sum + file.errors, 0),
@@ -451,14 +447,9 @@ export class Batch {
     const rows: RowRef[] = []
     const byKey = new Map<string, RowRef>()
     let merged = 0
-    let unmapped = 0
     for (const { columns } of files) {
       const { uf, codigo, tipo, vigenciaInicio, vigenciaFim } = columns
       for (let row = 0; row < codigo!.length; row++) {
-        if (!(tipo![row]! in erpProfile.tipos)) {
-          unmapped++
-          continue
-        }
         const ref = { columns, row }
         if (codesWithEx.has(codigo![row]!)) {
           const key = `${uf![row]}|${codigo![row]}|${tipo![row]}|${vigenciaInicio![row]}|${vigenciaFim![row]}`
@@ -473,7 +464,7 @@ export class Batch {
         rows.push(ref)
       }
     }
-    return { records: rows.length, merged, unmapped, rows }
+    return { records: rows.length, merged, rows }
   }
 
   /** Arquivos com erro ficam de fora e são informados em `skipped`. */

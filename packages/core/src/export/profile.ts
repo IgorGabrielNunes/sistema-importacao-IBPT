@@ -1,4 +1,4 @@
-import type { Field } from '../model'
+import { TIPO, type Field } from '../model'
 
 /**
  * Perfil de saída: é aqui que se muda o formato do arquivo importado pelo ERP.
@@ -24,12 +24,10 @@ export const erpProfile = {
     ['e146Fonte', 'fonte'],
   ] satisfies [string, Field][],
   /**
-   * Tipo do IBPT para o valor do domínio TipoClassifFiscal.
-   *
-   * PENDENTE: só o de NCM foi visto em um arquivo real. Falta o de NBS, que na carga atual vale
-   * também para os serviços (tipo 2). Tipos sem valor aqui ficam fora do arquivo, com aviso.
+   * Tipo do IBPT para o domínio TipoClassifFiscal do ERP (NCM = N, NBS = S). O domínio não tem
+   * serviço (LC 116): na carga atual ele entra como NBS.
    */
-  tipos: { '0': 'N' } as Record<string, string>,
+  tipos: { [TIPO.NCM]: 'N', [TIPO.NBS]: 'S', [TIPO.LC116]: 'S' } as Record<string, string>,
   eol: '\r\n',
 }
 

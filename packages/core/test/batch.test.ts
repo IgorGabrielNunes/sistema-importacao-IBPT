@@ -192,17 +192,25 @@ describe('exportação', () => {
     const batch = lote({
       'TabelaIBPTaxRS1.csv': csv({}, { codigo: '01012900' }, { ex: '01', nacional: '20.00' }),
     })
-    expect(batch.refresh().output).toEqual({ records: 2, merged: 1, unmapped: 0 })
+    expect(batch.refresh().output).toEqual({ records: 2, merged: 1 })
     const [primeira, segunda] = linhasSql(batch)
     expect(primeira).toContain("('01012100','N','RS','20.00'")
     expect(segunda).toContain("('01012900','N','RS','13.45'")
   })
 
-  it('conta e informa as linhas de tipo sem valor definido', () => {
-    const batch = doisEstados()
-    expect(batch.refresh().output).toEqual({ records: 3, merged: 0, unmapped: 1 })
-    expect(linhasSql(batch)).toHaveLength(3)
-    expect(texto(batch.report('').bytes)).toContain('- 1 linhas fora do arquivo por tipo')
+  it('grava N para NCM e S para NBS e serviços', () => {
+    const batch = lote({
+      'TabelaIBPTaxRS1.csv': csv(
+        {},
+        { codigo: '101011100', tipo: '1' },
+        { codigo: '0101', tipo: '2' },
+      ),
+    })
+    expect(linhasSql(batch).map((l) => /values \((.*?),'RS'/.exec(l)![1])).toEqual([
+      "'01012100','N'",
+      "'101011100','S'",
+      "'0101','S'",
+    ])
   })
 
   it('usa o nome escolhido, compacta em ZIP e deixa de fora os arquivos com erro', () => {

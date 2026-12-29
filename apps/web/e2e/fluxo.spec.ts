@@ -46,7 +46,6 @@ test('importa os estados, troca a vigência final de todos e baixa o arquivo do 
   const dados = page.getByRole('table', { name: 'Dados' })
   await expect(dados.getByTitle('Antes: 30/06/2026')).toHaveCount(4)
 
-  await expect(page.getByTestId('sem-tipo')).toContainText('2 linhas')
   await expect(page.getByTestId('chamada')).toHaveText(
     "erpArquivoSqlIBPTImportar_novo.Call(!'26.1.A', !'ABC123', ymdtod(2026, 1, 1), ymdtod(2027, 12, 31))",
   )
@@ -63,8 +62,10 @@ test('importa os estados, troca a vigência final de todos e baixa o arquivo do 
   const linhas = readFileSync(await arquivo.path(), 'utf8')
     .trim()
     .split('\r\n')
-  expect(linhas).toHaveLength(2)
-  expect(linhas.every((l) => /^insert into .* values \('01012100','N',.*\);$/.test(l))).toBe(true)
+  expect(linhas).toHaveLength(4)
+  expect(
+    linhas.every((l) => /^insert into .* values \('(01012100','N|0101','S)',.*\);$/.test(l)),
+  ).toBe(true)
   expect(linhas.every((l) => l.includes("'2026-01-01','2027-12-31'"))).toBe(true)
 
   await page.getByLabel('Extensão').fill('sql')

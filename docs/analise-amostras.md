@@ -89,8 +89,9 @@ Recebidos depois da análise: o SELECT, os replaces manuais, o padrão de nome e
 - A procedure recebida é a carga do passo 1: grava a mesma tabela `estClassificacaoFiscalIBPT` lida pelo SELECT.
 - **[medido nos prints]** `e146Tipo` = `N` para NCM; `char(10)` em código, chave e versão; alíquotas com 4 casas; datas
   `AAAA-MM-DD`. O comando não pode quebrar entre `values` e `(`.
+- **[print do domínio]** `TipoClassifFiscal`: `#` indefinido, `N` NCM, `S` NBS. Não há valor para serviço.
 - **[medido em simulação]** Carga atual com a 26.2.D: 328.320 linhas viram 312.498 registros. 15.822 linhas com EX regravam
   o mesmo código, e 9.342 registros ficam com alíquota diferente da do código base. As 5.346 linhas de serviço entram como
   NBS.
 - **[medido em simulação]** O arquivo da ferramenta e o do processo manual, executados em PostgreSQL 16, geram tabelas
-  idênticas. O valor de NBS foi um provisório igual nos dois lados.
+  idênticas. Nesse teste, NBS usou um valor provisório igual nos dois lados.

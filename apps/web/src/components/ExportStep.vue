@@ -52,10 +52,6 @@ async function exportFile() {
       {{ plural(output.merged, 'linha com EX regravou', 'linhas com EX regravaram') }} o mesmo
       código: a tabela do ERP não tem EX, então vale a última linha, como na carga atual.
     </p>
-    <p v-if="output.unmapped" class="num mt-2 text-erro" data-testid="sem-tipo">
-      {{ plural(output.unmapped, 'linha', 'linhas') }} de NBS e serviços ficam de fora: falta
-      definir o valor de e146Tipo para elas.
-    </p>
     <p v-if="versions.length > 1" class="mt-2 text-erro">
       Há mais de uma versão ({{ versions.join(', ') }}). O arquivo do ERP leva uma só: remova as
       demais.
