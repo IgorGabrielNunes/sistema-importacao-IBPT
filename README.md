@@ -52,7 +52,9 @@ Um `INSERT` em `estClassificacaoFiscalIBPT` por linha, com valores entre aspas s
 com todas as UFs. Tabela, colunas, códigos de `e146Tipo` e nome do arquivo ficam em
 [`packages/core/src/export/profile.ts`](packages/core/src/export/profile.ts).
 
-- **EX:** a tabela do ERP não tem essa coluna. Cada código guarda só a última linha, como na carga atual.
+- **EX:** a tabela do ERP não tem essa coluna. Cada código guarda só a última linha, como na carga atual. Com
+  isso, 346 NCMs por UF (versão 26.2.D) saem com a alíquota do último EX, e não com a do código base. Foi mantido de
+  propósito, para não mudar os valores que o ERP já usa.
 - **Tipo:** NCM sai como `N` e NBS como `S`, valores do domínio `TipoClassifFiscal`. Serviços (LC 116) também saem como
   `S`, como na carga atual.
 - **Espaços e casas decimais:** o arquivo antigo trazia `'30042063  '` e `'13.4500'`, por vir de colunas `char(10)` e com
@@ -69,8 +71,6 @@ Para conferir com um arquivo real, coloque as tabelas em `samples/input/` e o `.
 
 ## Pendências
 
-- **Alíquota dos NCMs com EX:** repetir a carga atual faz 346 NCMs por UF (versão 26.2.D) saírem com a alíquota do último
-  EX, e não com a do código base.
 - **NCM `00000000`:** já vem nos 27 arquivos da 26.2.D. A rotina que o cria após a importação pode encontrá-lo gravado.
 - **Importação no ERP:** o arquivo foi executado em PostgreSQL, mas não pela `erpArquivoSqlIBPTImportar_novo`.
 
